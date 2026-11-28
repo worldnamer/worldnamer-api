@@ -13,4 +13,7 @@ class DoneLogEntry < ApplicationRecord
 
   # Runs on assignment and in finders, so " Milk " is stored as "Milk" and nil as "".
   normalizes :text, with: ->(text) { text.to_s.strip }, apply_to_nil: true
+
+  # A day's lines come oldest first and a new line lands last.
+  scope :for_date, ->(date) { where(date: date).order(:id) }
 end

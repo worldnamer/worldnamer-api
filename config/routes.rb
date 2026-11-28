@@ -63,8 +63,8 @@ Rails.application.routes.draw do
         # QuotesController#today. Collection route: the quote of the day, with no id in the path.
         get :today, on: :collection
       end
-      # DailyLogsController#show. /daily_logs/:date, the caller's own log for that day only.
-      resources :daily_logs, only: :show, param: :date
+      # DailyLogsController#show and #update (PATCH and PUT). /daily_logs/:date, the caller's own log for that day only.
+      resources :daily_logs, only: %i[show update], param: :date
       resources :habits, only: %i[index create destroy] do
         # /habits/:habit_id/completions/:date. param: :date names the segment :date instead of :id.
         resources :completions, only: %i[update destroy], param: :date

@@ -212,6 +212,28 @@ RSpec.describe "/api/v1/done_log_entries", type: :request do
 
       expect(user.done_log_entries.pluck(:date)).to include(Date.new(2031, 1, 1), Date.new(1950, 6, 15))
     end
+
+    it "puts the line text in no Sentry event when the save fails" do
+      text = "SENTINEL-done-log-8c15e7b3-do-not-report"
+      token = token_for
+      TelemetryHelpers.reset
+
+      # A failure after the text is read is captured by Sentry; the text must not be in the event.
+      allow_any_instance_of(DoneLogEntry).to receive(:save).and_raise(RuntimeError, "forced save failure")
+      begin
+        post "/api/v1/done_log_entries",
+             params: { done_log_entry: { date: "2026-11-28", text: text } },
+             headers: bearer(token),
+             as: :json
+      rescue RuntimeError
+        # In the test environment Rails re-raises unrescued errors; Sentry's middleware has already captured it.
+      end
+
+      dumped = captured_sentry_events.map(&:to_h).inspect
+      # Non-vacuous: it is our forced error.
+      expect(dumped).to include("forced save failure")
+      expect(dumped).not_to include(text)
+    end
   end
 
   describe "PATCH /api/v1/done_log_entries/:id" do

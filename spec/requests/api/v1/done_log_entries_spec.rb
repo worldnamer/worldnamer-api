@@ -81,4 +81,136 @@ RSpec.describe "/api/v1/done_log_entries", type: :request do
       )
     end
   end
+
+  describe "POST /api/v1/done_log_entries" do
+    it "lists a line added after two others last on the next GET for its day" do
+      create(:done_log_entry, user: user, date: Date.new(2026, 11, 28), text: "First")
+      create(:done_log_entry, user: user, date: Date.new(2026, 11, 28), text: "Second")
+      token = token_for
+
+      post "/api/v1/done_log_entries",
+           params: { done_log_entry: { date: "2026-11-28", text: "Third" } },
+           headers: bearer(token),
+           as: :json
+      get "/api/v1/done_log_entries?date=2026-11-28", headers: bearer(token)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.fetch("done_log_entries").map { |entry| entry["text"] })
+        .to eq(%w[First Second Third])
+    end
+
+    it "creates the caller's line for the day and answers 201 with its id and text" do
+      post "/api/v1/done_log_entries",
+           params: { done_log_entry: { date: "2026-11-28", text: "  Shipped  " } },
+           headers: bearer(token_for),
+           as: :json
+
+      entry = DoneLogEntry.last
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body).to eq("done_log_entry" => { "id" => entry.id, "text" => "Shipped" })
+      expect(entry).to have_attributes(user: user, date: Date.new(2026, 11, 28))
+    end
+
+    it "returns 401 unauthenticated with no token on POST, and creates nothing" do
+      params = { done_log_entry: { date: "2026-11-28", text: "Milk" } }
+
+      [ {}, bearer("this.is.notajwt") ].each do |headers|
+        expect do
+          post "/api/v1/done_log_entries", params: params, headers: headers, as: :json
+        end.not_to change(DoneLogEntry, :count)
+
+        expect_unauthenticated
+      end
+    end
+
+    it "ignores user_id and id in the body and stores the line for the caller" do
+      other = create(:user, username: "maria")
+
+      post "/api/v1/done_log_entries",
+           params: {
+             user_id: other.id,
+             done_log_entry: { date: "2026-11-28", text: "Mine", user_id: other.id, id: 999_999 }
+           },
+           headers: bearer(token_for),
+           as: :json
+
+      entry = DoneLogEntry.last
+      expect(response).to have_http_status(:created)
+      expect(entry.user).to eq(user)
+      expect(entry.id).not_to eq(999_999)
+      expect(other.done_log_entries).to be_empty
+    end
+
+    it "answers 422 validation_failed with the message for blank, over-long and multi-line text, and creates nothing" do
+      headers = bearer(token_for)
+      invalid = [
+        [ "  ", "Text can't be blank." ],
+        [ "a" * 201, "Text is too long (maximum is 200 characters)." ],
+        [ "Morning\nwalk", "Text can't have a line break." ]
+      ]
+
+      expect do
+        invalid.each do |text, message|
+          post "/api/v1/done_log_entries",
+               params: { done_log_entry: { date: "2026-11-28", text: text } },
+               headers: headers,
+               as: :json
+
+          expect_error(:unprocessable_content, "validation_failed", message)
+        end
+      end.not_to change(DoneLogEntry, :count)
+    end
+
+    it "answers 400 bad_request when the body has no done_log_entry key or only unpermitted keys" do
+      token = token_for
+      bodies = [ {}, { text: "Milk" }, { done_log_entry: { user_id: 1 } }, { done_log_entry: "Milk" } ]
+
+      expect do
+        bodies.each do |body|
+          post "/api/v1/done_log_entries", params: body, headers: bearer(token), as: :json
+
+          expect_error(:bad_request, "bad_request", "Request body is malformed.")
+        end
+      end.not_to change(DoneLogEntry, :count)
+    end
+
+    it "answers 400 with the date message for a missing or unreal date, and creates nothing" do
+      headers = bearer(token_for)
+      bodies = [
+        { text: "Milk" },
+        { date: nil, text: "Milk" },
+        { date: "2026-02-30", text: "Milk" },
+        { date: "20261128", text: "Milk" },
+        { date: "2026-11-5", text: "Milk" },
+        { date: "1899-12-31", text: "Milk" },
+        { date: 20_261_128, text: "Milk" }
+      ]
+
+      expect do
+        bodies.each do |date_fields|
+          post "/api/v1/done_log_entries",
+               params: { done_log_entry: date_fields },
+               headers: headers,
+               as: :json
+
+          expect_error(:bad_request, "bad_request", "Date must be a real date in the form YYYY-MM-DD.")
+        end
+      end.not_to change(DoneLogEntry, :count)
+    end
+
+    it "stores a line for a future day and for a day years back" do
+      token = token_for
+
+      [ "2031-01-01", "1950-06-15" ].each do |date|
+        post "/api/v1/done_log_entries",
+             params: { done_log_entry: { date: date, text: "Logged" } },
+             headers: bearer(token),
+             as: :json
+
+        expect(response).to have_http_status(:created)
+      end
+
+      expect(user.done_log_entries.pluck(:date)).to include(Date.new(2031, 1, 1), Date.new(1950, 6, 15))
+    end
+  end
 end

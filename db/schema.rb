@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -24,6 +24,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000001) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "date"], name: "index_daily_logs_on_user_id_and_date", unique: true
+  end
+
+  create_table "done_log_entries", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "date", null: false
+    t.string "text", limit: 200, default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "date"], name: "index_done_log_entries_on_user_id_and_date"
   end
 
   create_table "google_calendar_connections", force: :cascade do |t|
@@ -366,6 +375,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000001) do
   end
 
   add_foreign_key "daily_logs", "users", on_delete: :cascade
+  add_foreign_key "done_log_entries", "users", on_delete: :cascade
   add_foreign_key "google_calendar_connections", "users", on_delete: :cascade
   add_foreign_key "google_calendar_oauth_states", "users", on_delete: :cascade
   add_foreign_key "habit_completions", "habits", on_delete: :cascade

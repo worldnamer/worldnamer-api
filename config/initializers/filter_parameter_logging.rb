@@ -15,5 +15,8 @@ Rails.application.config.filter_parameters += [
   :summary_text,
   # A daily log's answers are personal writing, so they stay out of the request log. Debug-level SQL in development
   # still shows them inline; production logs at info, which logs no SQL. Anchored so it matches only these names.
-  /\A(yesterday|excited_about|plans|struggling_with)\z/
+  /\A(yesterday|excited_about|plans|struggling_with)\z/,
+  # A done log line's text is personal writing, sent as the wrapper key done_log_entry with its date. The key is
+  # filtered whole, so the text stays out of the request log. Anchored so it matches only this name.
+  /\Adone_log_entry\z/
 ]

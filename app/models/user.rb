@@ -17,6 +17,9 @@ class User < ApplicationRecord
   # Daily logs have no callbacks either; the foreign key cascades in the database as well.
   has_many :daily_logs, dependent: :delete_all
 
+  # Done log entries have no callbacks either; the foreign key cascades in the database as well.
+  has_many :done_log_entries, dependent: :delete_all
+
   # Lists have no callbacks either; the foreign key cascades in the database as well.
   has_many :task_lists, dependent: :delete_all
 

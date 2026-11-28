@@ -304,4 +304,50 @@ RSpec.describe "/api/v1/done_log_entries", type: :request do
       expect(entry.reload.text).to eq("Milk")
     end
   end
+
+  describe "DELETE /api/v1/done_log_entries/:id" do
+    let!(:entry) { create(:done_log_entry, user: user, date: Date.new(2026, 11, 28), text: "Milk") }
+    let!(:sibling) { create(:done_log_entry, user: user, date: Date.new(2026, 11, 28), text: "Bread") }
+
+    it "deletes the caller's line, answers 204 with no body, and the line is gone from the day's list" do
+      headers = bearer(token_for)
+
+      delete "/api/v1/done_log_entries/#{entry.id}", headers: headers
+
+      expect(response).to have_http_status(:no_content)
+      expect(response.body).to be_empty
+      expect(DoneLogEntry.exists?(entry.id)).to be(false)
+
+      get "/api/v1/done_log_entries?date=2026-11-28", headers: headers
+
+      expect(response.parsed_body).to eq("done_log_entries" => [ { "id" => sibling.id, "text" => "Bread" } ])
+    end
+
+    it "returns 401 unauthenticated with no token on DELETE, and deletes nothing" do
+      [ {}, bearer("this.is.notajwt") ].each do |headers|
+        expect do
+          delete "/api/v1/done_log_entries/#{entry.id}", headers: headers
+        end.not_to change(DoneLogEntry, :count)
+
+        expect_unauthenticated
+      end
+    end
+
+    it "answers the same 404 for another user's line, a missing one and a line already deleted, and deletes nothing" do
+      theirs = create(:done_log_entry, user: create(:user), text: "Theirs")
+      headers = bearer(token_for)
+
+      delete "/api/v1/done_log_entries/#{entry.id}", headers: headers
+
+      expect(response).to have_http_status(:no_content)
+
+      [ theirs.id, entry.id + 1000, entry.id ].each do |id|
+        delete "/api/v1/done_log_entries/#{id}", headers: headers
+
+        expect_not_found
+      end
+
+      expect(DoneLogEntry.exists?(theirs.id)).to be(true)
+    end
+  end
 end

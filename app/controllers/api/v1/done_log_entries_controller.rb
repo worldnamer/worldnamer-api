@@ -51,6 +51,13 @@ module Api
         end
       end
 
+      # DELETE /api/v1/done_log_entries/:id. The line is found through the caller, so someone else's line, a missing one
+      # or a non-numeric id all get the same 404. The request body is never read.
+      def destroy
+        current_user.done_log_entries.find(params[:id]).destroy!
+        head :no_content
+      end
+
       private
 
       # Only id and text leave the API: user_id, date and the timestamps stay inside.

@@ -10,9 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "daily_logs", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "date", null: false
+    t.text "yesterday", default: "", null: false
+    t.text "excited_about", default: "", null: false
+    t.text "plans", default: "", null: false
+    t.text "struggling_with", default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "date"], name: "index_daily_logs_on_user_id_and_date", unique: true
+  end
 
   create_table "google_calendar_connections", force: :cascade do |t|
     t.bigint "user_id", null: false
@@ -353,6 +365,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_000001) do
     t.index ["user_id"], name: "index_youtube_oauth_states_on_user_id", unique: true
   end
 
+  add_foreign_key "daily_logs", "users", on_delete: :cascade
   add_foreign_key "google_calendar_connections", "users", on_delete: :cascade
   add_foreign_key "google_calendar_oauth_states", "users", on_delete: :cascade
   add_foreign_key "habit_completions", "habits", on_delete: :cascade

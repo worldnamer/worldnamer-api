@@ -65,8 +65,8 @@ Rails.application.routes.draw do
       end
       # DailyLogsController#show and #update (PATCH and PUT). /daily_logs/:date, the caller's own log for that day only.
       resources :daily_logs, only: %i[show update], param: :date
-      # DoneLogEntriesController#index and #create. The caller's own lines only.
-      resources :done_log_entries, only: %i[index create]
+      # DoneLogEntriesController#index, #create and #update. The caller's own lines only.
+      resources :done_log_entries, only: %i[index create update]
       resources :habits, only: %i[index create destroy] do
         # /habits/:habit_id/completions/:date. param: :date names the segment :date instead of :id.
         resources :completions, only: %i[update destroy], param: :date

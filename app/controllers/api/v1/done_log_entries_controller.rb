@@ -38,6 +38,19 @@ module Api
         end
       end
 
+      # PATCH /api/v1/done_log_entries/:id. The line is found through the caller, so someone else's line or a missing one
+      # gets the same 404. That lookup runs before the body is read. Only text is permitted: id, user_id and date in the
+      # body are dropped, so a line keeps its day and its place.
+      def update
+        entry = current_user.done_log_entries.find(params[:id])
+        changes = params.expect(done_log_entry: [ :text ])
+        if entry.update(changes)
+          render json: { done_log_entry: entry_json(entry) }
+        else
+          render_error "validation_failed", "#{entry.errors.full_messages.first}.", :unprocessable_content
+        end
+      end
+
       private
 
       # Only id and text leave the API: user_id, date and the timestamps stay inside.

@@ -213,4 +213,95 @@ RSpec.describe "/api/v1/done_log_entries", type: :request do
       expect(user.done_log_entries.pluck(:date)).to include(Date.new(2031, 1, 1), Date.new(1950, 6, 15))
     end
   end
+
+  describe "PATCH /api/v1/done_log_entries/:id" do
+    let(:entry) { create(:done_log_entry, user: user, date: Date.new(2026, 11, 28), text: "Milk") }
+
+    it "returns 401 unauthenticated with no token on PATCH, and changes nothing" do
+      params = { done_log_entry: { text: "Bread" } }
+
+      [ {}, bearer("this.is.notajwt") ].each do |headers|
+        patch "/api/v1/done_log_entries/#{entry.id}", params: params, headers: headers, as: :json
+
+        expect_unauthenticated
+        expect(entry.reload.text).to eq("Milk")
+      end
+    end
+
+    it "answers 400 bad_request when the body has no done_log_entry key, and changes nothing" do
+      headers = bearer(token_for)
+
+      [ {}, { text: "Bread" } ].each do |body|
+        patch "/api/v1/done_log_entries/#{entry.id}", params: body, headers: headers, as: :json
+
+        expect_error(:bad_request, "bad_request", "Request body is malformed.")
+        expect(entry.reload.text).to eq("Milk")
+      end
+    end
+
+    it "changes the text of the caller's line, answers 200 with its id and text, and keeps its day and place" do
+      first = create(:done_log_entry, user: user, date: Date.new(2026, 11, 28), text: "First")
+
+      patch "/api/v1/done_log_entries/#{entry.id}",
+            params: { done_log_entry: { text: "  Bread  " } },
+            headers: bearer(token_for),
+            as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq("done_log_entry" => { "id" => entry.id, "text" => "Bread" })
+      expect(entry.reload.text).to eq("Bread")
+      expect(entry.reload.date).to eq(Date.new(2026, 11, 28))
+      expect(user.done_log_entries.for_date(Date.new(2026, 11, 28)).to_a).to eq([ first, entry ])
+    end
+
+    it "answers 422 with the message for blank or over-long text and leaves the line as it was" do
+      headers = bearer(token_for)
+      invalid = [
+        [ "  ", "Text can't be blank." ],
+        [ "a" * 201, "Text is too long (maximum is 200 characters)." ]
+      ]
+
+      invalid.each do |text, message|
+        patch "/api/v1/done_log_entries/#{entry.id}",
+              params: { done_log_entry: { text: text } },
+              headers: headers,
+              as: :json
+
+        expect_error(:unprocessable_content, "validation_failed", message)
+        expect(entry.reload.text).to eq("Milk")
+      end
+    end
+
+    it "ignores user_id, date and id in the body, so a line cannot move day or owner" do
+      other = create(:user, username: "maria")
+      original_id = entry.id
+
+      patch "/api/v1/done_log_entries/#{entry.id}",
+            params: {
+              user_id: other.id,
+              done_log_entry: { text: "Bread", date: "2020-01-01", user_id: other.id, id: 999_999 }
+            },
+            headers: bearer(token_for),
+            as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(entry.reload).to have_attributes(text: "Bread", date: Date.new(2026, 11, 28), user: user, id: original_id)
+      expect(other.done_log_entries).to be_empty
+    end
+
+    it "answers the same 404 for another user's line, a missing one and a non-numeric id, and changes nothing" do
+      theirs = create(:done_log_entry, user: create(:user), text: "Theirs")
+      headers = bearer(token_for)
+      params = { done_log_entry: { text: "Hacked" } }
+
+      [ theirs.id, entry.id + 1000, "abc" ].each do |id|
+        patch "/api/v1/done_log_entries/#{id}", params: params, headers: headers, as: :json
+
+        expect_not_found
+      end
+
+      expect(theirs.reload.text).to eq("Theirs")
+      expect(entry.reload.text).to eq("Milk")
+    end
+  end
 end

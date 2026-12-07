@@ -59,7 +59,7 @@ end
 
 # Traces to Honeycomb over OpenTelemetry (see config/initializers/opentelemetry.rb)
 gem "opentelemetry-sdk", "~> 1.13"
-gem "opentelemetry-exporter-otlp", "~> 0.37.0"
+gem "opentelemetry-exporter-otlp", "~> 0.37.1"
 gem "opentelemetry-instrumentation-all", "~> 0.102.0"
 
 # Exception reporting to Sentry (see config/initializers/sentry.rb)
